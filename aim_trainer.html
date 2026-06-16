@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>Aim Trainer - 3x3</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; justify-content: center;
+         align-items: center; background: #1a1a2e; font-family: Arial, sans-serif; }
+  .game { text-align: center; }
+  .info { display: flex; gap: 24px; justify-content: center; margin-bottom: 12px;
+          color: #eee; font-size: 18px; }
+  .info span { font-weight: bold; }
+  .score { color: #4ecca3; }
+  .miss { color: #e74c3c; }
+  .time { color: #3498db; }
+  canvas { background: #16213e; border-radius: 8px; cursor: crosshair;
+           display: block; margin: 0 auto; }
+  button { margin-top: 14px; padding: 10px 32px; font-size: 16px;
+           border: none; border-radius: 6px; cursor: pointer;
+           background: #e94560; color: white; font-weight: bold; }
+  button:hover { background: #c0392b; }
+  .acc { color: #aaa; margin-top: 8px; font-size: 14px; }
+  .final { color: #f1c40f; font-size: 16px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="game">
+  <div class="info">
+    <div>得分: <span class="score" id="score">0</span></div>
+    <div>失误: <span class="miss" id="miss">0</span></div>
+    <div>时间: <span class="time" id="timer">30s</span></div>
+  </div>
+  <canvas id="board" width="420" height="420"></canvas>
+  <div class="acc" id="acc">准确率: --</div>
+  <div class="final" id="final"></div>
+  <button id="btn" onclick="toggle()">开始</button>
+</div>
+
+<script>
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const SIZE = 420, CELL = SIZE / 3, R = 38;
+
+let score = 0, misses = 0, timeLeft = 30, running = false, timerId = null;
+let target = null; // {cx, cy}
+
+function drawGrid() {
+  ctx.strokeStyle = '#2a2a4a';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * CELL, 0); ctx.lineTo(i * CELL, SIZE); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i * CELL); ctx.lineTo(SIZE, i * CELL); ctx.stroke();
+  }
+}
+
+function randomCell() {
+  const row = Math.floor(Math.random() * 3);
+  const col = Math.floor(Math.random() * 3);
+  return { cx: col * CELL + CELL / 2, cy: row * CELL + CELL / 2 };
+}
+
+function draw() {
+  ctx.clearRect(0, 0, SIZE, SIZE);
+  drawGrid();
+  if (target) {
+    ctx.beginPath();
+    ctx.arc(target.cx, target.cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = '#e94560';
+    ctx.fill();
+    ctx.strokeStyle = '#ff6b81';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+function updateUI() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('miss').textContent = misses;
+  document.getElementById('timer').textContent = timeLeft + 's';
+  const total = score + misses;
+  document.getElementById('acc').textContent =
+    total > 0 ? '准确率: ' + (score / total * 100).toFixed(1) + '%' : '准确率: --';
+  draw();
+}
+
+canvas.addEventListener('click', (e) => {
+  if (!running) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (SIZE / rect.width);
+  const y = (e.clientY - rect.top) * (SIZE / rect.height);
+
+  if (target && Math.hypot(x - target.cx, y - target.cy) <= R) {
+    score++;
+    target = randomCell();
+  } else {
+    misses++;
+  }
+  updateUI();
+});
+
+function tick() {
+  timeLeft--;
+  updateUI();
+  if (timeLeft <= 0) {
+    endGame();
+    return;
+  }
+  timerId = setTimeout(tick, 1000);
+}
+
+function startGame() {
+  score = 0; misses = 0; timeLeft = 30; running = true;
+  target = randomCell();
+  document.getElementById('btn').textContent = '停止';
+  document.getElementById('final').textContent = '';
+  updateUI();
+  timerId = setTimeout(tick, 1000);
+}
+
+function endGame() {
+  running = false; target = null;
+  clearTimeout(timerId);
+  document.getElementById('btn').textContent = '开始';
+  draw();
+  document.getElementById('final').textContent = '最终得分: ' + score;
+  updateUI();
+}
+
+function toggle() {
+  running ? endGame() : startGame();
+}
+
+drawGrid();
+</script>
+</body>
+</html>
